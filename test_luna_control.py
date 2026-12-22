@@ -361,7 +361,7 @@ class StickHeldTests(unittest.IsolatedAsyncioTestCase):
         stop = threading.Event()
         task = asyncio.create_task(
             lc.gimbal_stick_held(session, 60, 0, stop, interval=0.01))
-        await asyncio.sleep(0.055)
+        await asyncio.sleep(0.2)  # Windows timer resolution (~15.6ms) makes shorter holds flaky
         stop.set()
         count = await asyncio.wait_for(task, 2)
         self.assertGreaterEqual(count, 3)
@@ -375,7 +375,7 @@ class StickHeldTests(unittest.IsolatedAsyncioTestCase):
         stop = threading.Event()
         task = asyncio.create_task(
             lc.gimbal_stick_held(session, 60, -60, stop, interval=0.01))
-        await asyncio.sleep(0.055)
+        await asyncio.sleep(0.2)  # Windows timer resolution (~15.6ms) makes shorter holds flaky
         stop.set()
         count = await asyncio.wait_for(task, 2)
         self.assertGreaterEqual(count, 3)

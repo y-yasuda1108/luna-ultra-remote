@@ -91,9 +91,9 @@ class StickHeldDynamicTests(unittest.IsolatedAsyncioTestCase):
         stop = threading.Event()
         task = asyncio.create_task(lc.gimbal_stick_held_dynamic(
             session, lambda: current["v"], stop, interval=0.01))
-        await asyncio.sleep(0.035)
+        await asyncio.sleep(0.12)  # Windows timer resolution makes shorter holds flaky
         current["v"] = (-30, 45)  # ドラッグで方向・倒し量が変わる
-        await asyncio.sleep(0.035)
+        await asyncio.sleep(0.12)  # Windows timer resolution makes shorter holds flaky
         stop.set()
         count = await asyncio.wait_for(task, 2)
         self.assertGreaterEqual(count, 4)
