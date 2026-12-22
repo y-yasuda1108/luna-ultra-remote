@@ -1,0 +1,87 @@
+# LunaTool.exe を GitHub Actions (Windows) でビルドするワークフロー。
+# 使い方: このフォルダを GitHub リポジトリに push し、
+# Actions タブ → "Build LunaTool.exe" → Run workflow。
+# タグ v* の push では Release を作成し LunaTool.exe を添付する。
+# 手動実行時は Artifacts から LunaTool-windows をダウンロードする。
+name: Build LunaTool.exe
+
+permissions:
+  contents: write
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyinstaller bleak cryptography numpy onnxruntime
+
+      - name: Run unit tests
+        run: python -m unittest discover -v
+
+      - name: Build LunaTool.exe (onefile, windowed)
+        run: >
+          python -m PyInstaller --noconfirm --clean --onefile --windowed
+          --name LunaTool
+          --icon luna.ico
+          --add-data "luna.ico;."
+          --add-data "luna.png;."
+          --collect-all bleak
+          --collect-all onnxruntime
+          --hidden-import winrt.windows.devices.bluetooth
+          --hidden-import winrt.windows.devices.bluetooth.genericattributeprofile
+          --hidden-import winrt.windows.devices.enumeration
+          --hidden-import winrt.windows.foundation
+          --hidden-import winrt.windows.storage.streams
+          --hidden-import luna_ai
+          --hidden-import luna_control
+          --hidden-import luna_extras
+          --hidden-import luna_files
+          --hidden-import luna_ideas
+          --hidden-import luna_paths
+          --hidden-import luna_preview
+          --hidden-import luna_remote
+          --hidden-import luna_stream
+          --hidden-import luna_tool
+          --hidden-import luna_tracking
+          --hidden-import luna_update
+          --hidden-import cryptography.hazmat.primitives.asymmetric.ec
+          --hidden-import cryptography.hazmat.primitives.serialization
+          --hidden-import cryptography.hazmat.primitives.ciphers.aead
+          --hidden-import numpy
+          --hidden-import onnxruntime
+          luna_gui.py
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LunaTool-windows
+          path: dist/LunaTool.exe
+          if-no-files-found: error
+
+      - name: Publish release asset (tag push only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          gh release view $tag --repo "${{ github.repository }}" *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag dist/LunaTool.exe --clobber --repo "${{ github.repository }}"
+          } else {
+            gh release create $tag dist/LunaTool.exe --title "LunaTool $tag" --notes "LunaTool $tag" --repo "${{ github.repository }}"
+          }
