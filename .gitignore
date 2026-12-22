@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+dist/
+build/
+*.spec
+luna_config.json
+luna_update.json
+luna_shotlist.json
+luna_shooting_log.jsonl
+ffmpeg.exe
