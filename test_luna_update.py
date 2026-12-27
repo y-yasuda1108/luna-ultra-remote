@@ -9,7 +9,7 @@ class FakeResp(io.BytesIO):
 
 class TestUpdate(unittest.TestCase):
     def test_version_compare(self):
-        self.assertEqual(lup.APP_VERSION, "1.0.1")
+        self.assertEqual(lup.APP_VERSION, "1.1.0")
         self.assertTrue(lup.is_newer("v1.0.1", "1.0.0"))
         self.assertTrue(lup.is_newer("1.1.0", "1.0.9"))
         self.assertTrue(lup.is_newer("2.0.0", "1.9.9"))
@@ -25,12 +25,12 @@ class TestUpdate(unittest.TestCase):
         self.assertEqual(lup.parse_version("v1.2.3"), lup.parse_version("1.2.3"))
         self.assertEqual(lup.format_version("v1.2.3"), "1.2.3")
         self.assertEqual(lup.format_version("1.2.3-rc.1+build"), "1.2.3-rc.1")
-        self.assertEqual(lup.format_version(), "1.0.1")
+        self.assertEqual(lup.format_version(), "1.1.0")
         # 旧・日付形式は v1.0.0 未満（移行用）
         self.assertTrue(lup.is_newer("1.0.0", "20261222-2380"))
         self.assertFalse(lup.is_newer("20261222-2380", "1.0.0"))
     def test_github_release(self):
-        payload = json.dumps({"tag_name": "v1.0.2", "body": "notes",
+        payload = json.dumps({"tag_name": "v1.1.1", "body": "notes",
             "assets": [{"name": "LunaTool.exe",
                         "browser_download_url": "https://example.com/LunaTool.exe",
                         "digest": "sha256:abc"}]}).encode()
@@ -39,7 +39,7 @@ class TestUpdate(unittest.TestCase):
         self.assertTrue(info["available"]); self.assertEqual(info["sha256"], "abc")
     def test_generic_json_and_unset(self):
         self.assertIn("未設定", lup.check_update("")["error"])
-        payload = json.dumps({"version": "1.0.2",
+        payload = json.dumps({"version": "1.1.1",
                               "url": "https://example.com/a.exe"}).encode()
         info = lup.check_update("https://example.com/u.json",
                                 opener=lambda req, timeout=10: FakeResp(payload))

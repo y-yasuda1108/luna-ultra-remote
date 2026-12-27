@@ -35,6 +35,7 @@ CONFIG_FILENAMES = (
     "luna_shotlist.json",
     "luna_shooting_log.jsonl",
     "luna_update.json",
+    "luna_transfer.json",
 )
 DATA_DIR_ENV = "LUNA_TOOL_DATA_DIR"
 NO_MIGRATE_ENV = "LUNA_TOOL_NO_MIGRATE"

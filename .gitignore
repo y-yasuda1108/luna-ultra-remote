@@ -5,6 +5,7 @@ build/
 *.spec
 luna_config.json
 luna_update.json
+luna_transfer.json
 luna_shotlist.json
 luna_shooting_log.jsonl
 ffmpeg.exe

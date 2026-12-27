@@ -58,6 +58,7 @@ py -m PyInstaller --noconfirm --clean --onefile --windowed ^
   --hidden-import luna_stream ^
   --hidden-import luna_tool ^
   --hidden-import luna_tracking ^
+  --hidden-import luna_transfer ^
   --hidden-import luna_update ^
   --hidden-import cryptography.hazmat.primitives.asymmetric.ec ^
   --hidden-import cryptography.hazmat.primitives.serialization ^

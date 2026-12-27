@@ -28,6 +28,7 @@ import luna_ideas as lid
 import luna_remote as lrm
 import luna_preview as lp
 import luna_tool as lt
+import luna_transfer as ltf
 import luna_update as lup
 
 HOST, PORT = "192.168.42.1", 6666
@@ -1177,6 +1178,8 @@ class LunaGui:
         self._face_zoom_on = self._subject_zoom_on  # 旧名互換
         self._subject_zoom_time = 0
         self._remote_server = None
+        self._transfer_queue = ltf.TransferQueue()
+        self._transfer_busy = False
 
         # ============================================================
         # UI: DK Camera Deck（Leica Q3リモート風）参考のダークUI。
@@ -1210,7 +1213,7 @@ class LunaGui:
                         font=(F, 16, "bold"))
         style.configure("Subtitle.TLabel", background=BG, foreground=UI_FAINT,
                         font=(F, 9, "bold"))
-        # 現在バージョンは上部バー左に小さく常時表示（SemVer: v1.0.1）
+        # 現在バージョンは上部バー左に小さく常時表示（SemVer: v1.1.0）
         style.configure("Version.TLabel", background=BG, foreground=UI_MUTED,
                         font=(F, 8))
         style.configure("Section.TLabel", background=PANEL, foreground=FG,
@@ -1878,6 +1881,29 @@ class LunaGui:
         ttk.Button(page, text="保存フォルダを日付別に整理（重複スキップ）",
                    style="Dark.TButton",
                    command=self.on_organize_downloads).pack(fill="x")
+        section(page, "動画受け渡し（Syncthing）")
+        self.transfer_status_var = tk.StringVar(
+            value=self._transfer_queue.summary_text())
+        ttk.Label(page, textvariable=self.transfer_status_var,
+                  style="PanelMuted.TLabel", wraplength=260,
+                  justify="left").pack(anchor="w")
+        trow = ttk.Frame(page, style="Panel.TFrame")
+        trow.pack(fill="x", pady=(4, 0))
+        ttk.Button(trow, text="動画を取り込む", style="Dark.TButton",
+                   command=self.on_transfer_ingest).pack(
+                       side="left", expand=True, fill="x", padx=(0, 3))
+        ttk.Button(trow, text="共有フォルダへ配置", style="Accent.TButton",
+                   command=self.on_transfer_queue).pack(
+                       side="left", expand=True, fill="x", padx=(3, 0))
+        ttk.Button(page, text="Syncthing共有フォルダを設定",
+                   style="Dark.TButton",
+                   command=self.on_transfer_configure).pack(
+                       fill="x", pady=(4, 0))
+        ttk.Label(page, text="元動画は削除しません。デスクトップ受信確認と"
+                             "Google DriveのファイルID・サイズ・MD5確認が"
+                             "終わるまでは、ローカル削除不可として記録します。",
+                  style="PanelMuted.TLabel", wraplength=260,
+                  justify="left").pack(anchor="w", pady=(4, 0))
         section(page, "撮影ログ／バッテリー予測")
         self.battery_pred_var = tk.StringVar(value="バッテリー残り: 推定待ち")
         ttk.Label(page, textvariable=self.battery_pred_var,
@@ -2625,6 +2651,9 @@ class LunaGui:
                 elif kind == "voice_text":
                     self.voice_var.set(payload or "")
                     self._run_voice_action(lrm.parse_voice_command(payload or ""))
+                elif kind == "transfer_status":
+                    self._transfer_busy = False
+                    self.transfer_status_var.set(payload)
         except queue.Empty:
             pass
         self.root.after(100, self._poll_events)
@@ -4135,6 +4164,75 @@ class LunaGui:
                 f"エラー{len(report['errors'])}件")
             for err in report["errors"][:5]:
                 self._log_from_thread(f"  {err}")
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _transfer_refresh(self):
+        self.transfer_status_var.set(self._transfer_queue.summary_text())
+
+    def on_transfer_configure(self):
+        folder = filedialog.askdirectory(
+            title="Syncthing共有フォルダ",
+            initialdir=str(self._transfer_queue.syncthing_dir or
+                           os.path.expanduser("~")))
+        if not folder:
+            return
+        self._transfer_queue.configure(syncthing_dir=folder)
+        self._transfer_refresh()
+        self.log(f"動画受け渡し: Syncthing共有フォルダを設定しました: {folder}")
+
+    def on_transfer_ingest(self):
+        if self._transfer_busy:
+            self.log("動画受け渡し: 処理中です。完了までお待ちください。")
+            return
+        paths = filedialog.askopenfilenames(
+            title="取り込む元動画",
+            filetypes=[("動画", "*.mp4 *.mov *.lrv *.insv *.m4v"),
+                       ("すべて", "*.*")])
+        if not paths:
+            return
+        self._transfer_busy = True
+        self.transfer_status_var.set("動画受け渡し: 取り込み中…")
+
+        def worker():
+            added = duplicates = failed = 0
+            for path in paths:
+                try:
+                    item = self._transfer_queue.ingest_file(path)
+                    if item.duplicate:
+                        duplicates += 1
+                    else:
+                        added += 1
+                except Exception as e:
+                    failed += 1
+                    self._log_from_thread(f"動画取り込み失敗: {path} ({e})")
+            self._log_from_thread(
+                f"動画取り込み完了: 追加{added}件 / 重複{duplicates}件 / "
+                f"失敗{failed}件（元動画は削除していません）")
+            self.events.put(("transfer_status",
+                             self._transfer_queue.summary_text()))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def on_transfer_queue(self):
+        if self._transfer_busy:
+            self.log("動画受け渡し: 処理中です。完了までお待ちください。")
+            return
+        if self._transfer_queue.syncthing_dir is None:
+            self.on_transfer_configure()
+            if self._transfer_queue.syncthing_dir is None:
+                return
+        self._transfer_busy = True
+        self.transfer_status_var.set("動画受け渡し: 共有フォルダへ配置中…")
+
+        def worker():
+            queued, failed = self._transfer_queue.queue_pending()
+            for item, error in failed:
+                self._log_from_thread(
+                    f"動画受け渡し失敗: {item.name} ({error})")
+            self._log_from_thread(
+                f"動画受け渡し: {len(queued)}件をSyncthing共有フォルダへ"
+                f"配置しました（同期待ち） / 失敗{len(failed)}件")
+            self.events.put(("transfer_status",
+                             self._transfer_queue.summary_text()))
         threading.Thread(target=worker, daemon=True).start()
 
     def on_shooting_log_summary(self):

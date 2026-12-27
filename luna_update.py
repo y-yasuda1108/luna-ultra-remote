@@ -27,7 +27,7 @@ import urllib.request
 import luna_paths
 
 # セマンティックバージョニング（major.minor.patch）。表示は v1.0.1 形式。
-APP_VERSION = "1.0.1"
+APP_VERSION = "1.1.0"
 CONFIG_FILENAME = "luna_update.json"
 DEFAULT_UPDATE_URL = (
     "https://api.github.com/repos/y-yasuda1108/luna-ultra-remote"
