@@ -54,6 +54,7 @@ py -m PyInstaller --noconfirm --clean --onefile --windowed ^
   --hidden-import luna_ideas ^
   --hidden-import luna_paths ^
   --hidden-import luna_preview ^
+  --hidden-import luna_process ^
   --hidden-import luna_remote ^
   --hidden-import luna_stream ^
   --hidden-import luna_tool ^

@@ -785,7 +785,7 @@ def build_ffmpeg_v4l2_command(device="/dev/video10", width=1280, height=720,
     """rawvideo を stdin から読み v4l2loopback デバイスへ書くコマンド。
 
     GUI側の使い方:
-        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+        proc = luna_process.popen_hidden(cmd, stdin=subprocess.PIPE)
         proc.stdin.write(rgb24_bytes)   # width*height*3 バイト/枚、fps間隔
     前提（Linux）: v4l2loopback が導入済みで、対象デバイスが存在すること。
     例: sudo modprobe v4l2loopback devices=1 video_nr=10 \\

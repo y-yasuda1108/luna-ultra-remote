@@ -52,6 +52,8 @@ import subprocess
 import threading
 import time
 
+import luna_process
+
 # ---------------------------------------------------------------- 定数
 SUBTYPE_HEVC = 0x20
 MEDIA_HEADER_LEN = 9  # subtype u8 + timestamp u64le
@@ -389,7 +391,7 @@ def save_snapshot(rgb, width, height, path, ffmpeg_path=None):
             f.write(ppm_bytes(rgb, width, height))
         return str(path)
     ffmpeg = require_ffmpeg(ffmpeg_path)
-    proc = subprocess.run(
+    proc = luna_process.run_hidden(
         [ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
          "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}",
          "-i", "pipe:0", "-frames:v", "1", str(path)],
@@ -411,12 +413,12 @@ def snapshot_from_h265(source, path, ffmpeg_path=None):
     if isinstance(source, (bytes, bytearray)):
         cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
                "-f", "hevc", "-i", "pipe:0", "-frames:v", "1", str(path)]
-        proc = subprocess.run(cmd, input=bytes(source),
+        proc = luna_process.run_hidden(cmd, input=bytes(source),
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     else:
         cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
                "-f", "hevc", "-i", str(source), "-frames:v", "1", str(path)]
-        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        proc = luna_process.run_hidden(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if proc.returncode != 0 or not os.path.exists(path):
         raise PreviewError(
             f"HEVCスナップショットに失敗しました: "
@@ -547,7 +549,7 @@ class PreviewDecoder:
                "-r", str(self.input_fps), "-f", "hevc", "-i", "pipe:0", "-an",
                "-vf", f"scale={self.width}:{self.height}",
                "-flush_packets", "1"] + out_args + ["pipe:1"]
-        self._proc = subprocess.Popen(
+        self._proc = luna_process.popen_hidden(
             cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE)
         self._running = True
@@ -689,7 +691,7 @@ class PreviewDecoder:
                 f.write(frame.data)
             return str(path)
         ffmpeg = require_ffmpeg(self.ffmpeg_path)
-        proc = subprocess.run(
+        proc = luna_process.run_hidden(
             [ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
              "-f", "mjpeg", "-i", "pipe:0", "-frames:v", "1", str(path)],
             input=frame.data, stdout=subprocess.PIPE, stderr=subprocess.PIPE)

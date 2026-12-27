@@ -20,14 +20,14 @@ import hashlib
 import json
 import os
 import re
-import subprocess
 import sys
 import urllib.request
 
 import luna_paths
+import luna_process
 
 # セマンティックバージョニング（major.minor.patch）。表示は v1.0.1 形式。
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 CONFIG_FILENAME = "luna_update.json"
 DEFAULT_UPDATE_URL = (
     "https://api.github.com/repos/y-yasuda1108/luna-ultra-remote"
@@ -200,6 +200,5 @@ def apply_update_and_restart(new_exe, current_exe=None):
     ]
     with open(bat, "w", encoding="ascii", newline="\r\n") as f:
         f.write("\r\n".join(lines) + "\r\n")
-    subprocess.Popen(["cmd", "/c", bat],
-                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    luna_process.popen_hidden(["cmd", "/c", bat])
     return bat

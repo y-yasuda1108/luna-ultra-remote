@@ -442,7 +442,7 @@ def build_ffmpeg_command(input_pattern: str, output_path: str,
     image2 デマクサ: -framerate <fps> -start_number <n> -i <pattern>
     even_dimensions=True で奇数寸法を偶数へ切り下げる scale フィルタを
     付ける（yuv420p は偶数寸法必須のため、プレビュー寸法が奇数でも通る）。
-    実行はしない。subprocess.run(cmd) は呼び出し側。
+    実行はしない。実行は呼び出し側（luna_process.run_hidden）。
     """
     if fps <= 0:
         raise ValueError("fps は正")

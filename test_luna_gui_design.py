@@ -113,16 +113,16 @@ class TopStatusPillTests(unittest.TestCase):
 
 
 class VersionDisplayTests(unittest.TestCase):
-    """現在バージョンをSemVerで小さく常時表示（v1.1.0）。"""
+    """現在バージョンをSemVerで小さく常時表示（v1.1.1）。"""
 
     def test_version_display_text_uses_app_version(self):
         import luna_update as lup
-        self.assertEqual(lup.APP_VERSION, "1.1.0")
-        self.assertEqual(lg.version_display_text(), "v1.1.0")
+        self.assertEqual(lup.APP_VERSION, "1.1.1")
+        self.assertEqual(lg.version_display_text(), "v1.1.1")
         self.assertEqual(lg.version_display_text("v1.2.3"), "v1.2.3")
         self.assertEqual(lg.version_display_text("1.2.3"), "v1.2.3")
         self.assertEqual(lg.window_title_text(),
-                         "Luna Ultra リモート — v1.1.0")
+                         "Luna Ultra リモート — v1.1.1")
 
 
 class ZoomLeverTests(unittest.TestCase):

@@ -27,6 +27,7 @@ import luna_files as lf
 import luna_ideas as lid
 import luna_remote as lrm
 import luna_preview as lp
+import luna_process
 import luna_tool as lt
 import luna_transfer as ltf
 import luna_update as lup
@@ -155,6 +156,7 @@ UI_BORDER, UI_ACTIVE = "#2c2c2c", "#2a2a2a"
 # ボタン・ピル・フォント・余白を大きくする。
 # ============================================================
 UI_BASE_WIDTH = 1280
+UI_BASE_HEIGHT = 880
 UI_SCALE_MIN = 0.90
 UI_SCALE_MAX = 1.60
 
@@ -168,6 +170,26 @@ def ui_scale_for_width(width):
     if width <= 0:
         return 1.0
     return max(UI_SCALE_MIN, min(UI_SCALE_MAX, width / UI_BASE_WIDTH))
+
+
+def ui_scale_for_size(width, height):
+    """ウィンドウの幅・高さ両方に収まるUI倍率を求める。
+
+    幅だけで決めると 1920x1080 最大化で 1.5 倍になり、基準高さ
+    880px のレイアウトが 1320px 相当へ膨らんで、右パネルが
+    ピル行・下段へ重なる。高さ側の倍率も上限にして防ぐ。
+    """
+    try:
+        width = float(width)
+        height = float(height)
+    except (TypeError, ValueError):
+        return ui_scale_for_width(width)
+    if width <= 0:
+        return 1.0
+    if height <= 0:
+        return ui_scale_for_width(width)
+    scale = min(width / UI_BASE_WIDTH, height / UI_BASE_HEIGHT)
+    return max(UI_SCALE_MIN, min(UI_SCALE_MAX, scale))
 
 
 def scaled_px(value, scale, minimum=0):
@@ -1213,7 +1235,7 @@ class LunaGui:
                         font=(F, 16, "bold"))
         style.configure("Subtitle.TLabel", background=BG, foreground=UI_FAINT,
                         font=(F, 9, "bold"))
-        # 現在バージョンは上部バー左に小さく常時表示（SemVer: v1.1.0）
+        # 現在バージョンは上部バー左に小さく常時表示（SemVer: v1.1.1）
         style.configure("Version.TLabel", background=BG, foreground=UI_MUTED,
                         font=(F, 8))
         style.configure("Section.TLabel", background=PANEL, foreground=FG,
@@ -1403,6 +1425,7 @@ class LunaGui:
         # --- 中央プレビュー（リモート画面） ---------------------------
         prev = ttk.Frame(mid, style="Dark.TFrame")
         prev.pack(side="left", fill="both", expand=True)
+        self._preview_frame = prev
         self.preview_canvas = tk.Canvas(prev, width=560, height=300, bg="#000000",
                                         highlightthickness=1,
                                         highlightbackground=UI_BORDER)
@@ -1436,6 +1459,7 @@ class LunaGui:
         # ピル行1: 監視トグル
         pill1 = ttk.Frame(prev, style="Dark.TFrame")
         pill1.pack(fill="x", pady=(10, 0))
+        self._pill_row1 = pill1
         for key, label in DK_PILL_ROW1:
             if key == "frame":
                 RoundedPill(pill1, text=label, font=(F, 9, "bold"), variable=self.ov["safe"],
@@ -1452,6 +1476,7 @@ class LunaGui:
         # ピル行2: 参照・クリーン・AF・インターバル・提案・表示設定＋プレビュー操作
         pill2 = ttk.Frame(prev, style="Dark.TFrame")
         pill2.pack(fill="x", pady=(6, 0))
+        self._pill_row2 = pill2
         RoundedPill(pill2, text="▣ 参照", font=(F, 9, "bold"), variable=self.reference_var,
                         command=self._overlay_changed).pack(side="left", padx=2)
         RoundedPill(pill2, text="▭ クリーン", font=(F, 9, "bold"), variable=self.clean_var,
@@ -2110,7 +2135,7 @@ class LunaGui:
         """ルート幅の変化をデバウンスしてUI倍率へ反映する。"""
         if event.widget is not self.root:
             return
-        scale = ui_scale_for_width(event.width)
+        scale = ui_scale_for_size(event.width, event.height)
         if abs(scale - self._ui_scale) < 0.01:
             return
         if self._ui_scale_timer is not None:
@@ -2256,9 +2281,14 @@ class LunaGui:
         except Exception:
             pass
         try:
+            panel_w = scaled_px(196, scale, minimum=176)
+            panel_h = scaled_px(545, scale, minimum=470)
+            parent_h = self.preview_canvas.winfo_height()
+            if parent_h > 32:
+                # プレビュー枠からはみ出してピル行へ重ならない高さに制限
+                panel_h = min(panel_h, parent_h - scaled_px(16, scale))
             self._always_panel.place_configure(
-                width=scaled_px(196, scale, minimum=176),
-                height=scaled_px(545, scale, minimum=470))
+                width=panel_w, height=max(320, panel_h))
             self._always_panel.lift()
         except Exception:
             pass
@@ -3009,13 +3039,13 @@ class LunaGui:
                 if mode != self._lib_mode:
                     return
                 try:
-                    r = subprocess.run(
+                    r = luna_process.run_hidden(
                         [ffmpeg, "-v", "error", "-ss", "1", "-i", src,
                          "-frames:v", "1", "-vf", thumb_filter,
                          "-f", "image2pipe", "-vcodec", "ppm", "-"],
                         capture_output=True, timeout=20)
                     if not r.stdout:  # 写真など -ss が効かない入力用
-                        r = subprocess.run(
+                        r = luna_process.run_hidden(
                             [ffmpeg, "-v", "error", "-i", src,
                              "-frames:v", "1", "-vf", thumb_filter,
                              "-f", "image2pipe", "-vcodec", "ppm", "-"],
@@ -3060,7 +3090,7 @@ class LunaGui:
             from types import SimpleNamespace
             w, h, seq = 854, 480, 0
             try:
-                proc = subprocess.Popen(
+                proc = luna_process.popen_hidden(
                     [ffmpeg, "-v", "error", "-i", src,
                      "-vf", f"scale={w}:{h}", "-f", "rawvideo",
                      "-pix_fmt", "rgb24", "-r", "30", "-"],
@@ -3818,7 +3848,7 @@ class LunaGui:
         cmd = le.build_ffmpeg_command(pattern, output)
         self.log(f"動画化中: {self._tl_index}枚 → {output}")
         def worker():
-            r = subprocess.run(cmd, capture_output=True, text=True)
+            r = luna_process.run_hidden(cmd, capture_output=True, text=True)
             self._log_from_thread("動画化完了: " + output if r.returncode == 0
                                   else f"動画化失敗: {r.stderr[-300:]}")
         threading.Thread(target=worker, daemon=True).start()

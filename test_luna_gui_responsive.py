@@ -124,3 +124,27 @@ class UiScalingTests(unittest.TestCase):
             ("Consolas", 28, "bold"))
         self.assertEqual(lg.scaled_padding((12, 7), 1.5), (18, 10))
         self.assertEqual(lg.scaled_padding(6, 1.25), 8)
+
+
+class UiScaleForSizeTests(unittest.TestCase):
+    """最大化（1920x1080）で高さ方向に膨らまない回帰テスト（v1.1.1）。"""
+
+    def test_fullscreen_1920x1080_limited_by_height(self):
+        scale = lg.ui_scale_for_size(1920, 1080)
+        self.assertAlmostEqual(scale, 1080 / 880)
+        self.assertLess(scale, lg.ui_scale_for_width(1920))
+        # 基準レイアウト高さ880pxが画面高さに収まる
+        self.assertLessEqual(880 * scale, 1080)
+        # 右パネル基準高さ545pxもプレビュー枠内に収まる余地がある
+        self.assertLess(545 * scale, 1080)
+
+    def test_maximized_client_area_with_taskbar(self):
+        scale = lg.ui_scale_for_size(1920, 1000)
+        self.assertAlmostEqual(scale, 1000 / 880)
+        self.assertAlmostEqual(880 * scale, 1000)
+
+    def test_baseline_and_invalid(self):
+        self.assertEqual(lg.ui_scale_for_size(1280, 880), 1.0)
+        self.assertEqual(lg.ui_scale_for_size(0, 1080), 1.0)
+        self.assertEqual(lg.ui_scale_for_size(1920, 0), 1.5)
+        self.assertEqual(lg.ui_scale_for_size("bad", 1080), 1.0)
